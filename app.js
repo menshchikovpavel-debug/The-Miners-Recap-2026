@@ -32,7 +32,10 @@
     { mode: 'shock', drift: 1 }, { mode: 'morph', drift: 0 }, { mode: 'shock', drift: 1 },
     { mode: 'morph', drift: 1 },
   ];
-  const T_IN = 0.35;   // пауза на старте: фон предыдущего слайда, пусто
+  // порядок появления: сначала главный объект (цифра, фото, сэндвич), за ним фон, потом подписи
+  const T_OBJ = 0.15;  // главный объект
+  const T_IN = 0.55;   // фон начинает меняться (до этого — фон предыдущего слайда)
+  const T_CAP = 1.1;   // подписи и мелкие значки
   const T_OUT = 57.0;  // начало ухода в стартовое состояние
 
   // Pattern refraction из Figma: Lenticular, Smoothness 0, Frost 0, Edge wrap Zero
@@ -44,11 +47,11 @@
   const VARIANTS = ['', 'сборка из полос', 'из блюра', 'полосы съезжаются', 'удар по чистой цифре'];
   let VARIANT = qs.has('fx') ? clampI(parseInt(qs.get('fx'), 10), 1, 4) : 3;   // Павел выбрал 3 (21.12)
   const NUMS = {
-    0: { fx: FX1, intro: 'var', center: [540, 738], box: [60, 186, 1020, 1290], start: 0.8, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
-    2: { fx: FX2, intro: 'var', center: [540, 1047], box: [60, 804, 1020, 1290], start: 1.0, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
-    6: { fx: FX2, intro: 'var', center: [540, 1026], box: [60, 762, 1020, 1290], start: 1.0, lines: [{ runs: [['49', 738]], base: 1290 }] },
-    8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: 1.0, lines: [{ runs: [['930', 489]], base: 1290 }] },
-    4: { fx: FX5, intro: 'var', dom: '#n37', start: 1.1 },   // место берётся из вёрстки
+    0: { fx: FX1, intro: 'var', center: [540, 738], box: [60, 186, 1020, 1290], start: T_OBJ, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
+    2: { fx: FX2, intro: 'var', center: [540, 1047], box: [60, 804, 1020, 1290], start: T_OBJ, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
+    6: { fx: FX2, intro: 'var', center: [540, 1026], box: [60, 762, 1020, 1290], start: T_OBJ, lines: [{ runs: [['49', 738]], base: 1290 }] },
+    8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: T_OBJ, lines: [{ runs: [['930', 489]], base: 1290 }] },
+    4: { fx: FX5, intro: 'var', dom: '#n37', start: T_OBJ },   // место берётся из вёрстки
   };
   // фото внутри статичного контейнера едет справа налево
   const PAN = {
@@ -102,7 +105,7 @@
     const mode = CFG[i].mode;
     if (mode === 'still') return { mode: 0, b0: B, b1: B, o0: oB, o1: oB, mix: 0, warp0: wB, warp1: wB, off0: 0, off1: 0 };
     if (mode === 'live') {   // обложка: цвет поднимается снизу, как рассвет, и в конце уходит обратно
-      const k = t < 30 ? outCubic(prog(t, 0.05, 3.2)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));
+      const k = t < 30 ? outCubic(prog(t, T_IN, 3.0)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));
       const sc = lerp(0.3, 1, k);
       const b = B.map(m0 => { const m = m0.slice(); m[2] *= sc; m[3] *= sc; m[1] += (1 - k) * 650; return m; });
       return { mode: 0, b0: b, b1: b, o0: oB, o1: oB, mix: 0, warp0: wB * 1.6, warp1: 0, off0: 0, off1: 0 };
@@ -167,7 +170,6 @@ uniform float u_kd;
 uniform float u_fringe;
 uniform float u_slide;
 uniform float u_front;
-uniform float u_seed;
 
 const float PI = 3.14159265358979323846;
 const float SIG = 141.42;               // blur 100 на пятне + blur 100 на контейнере
@@ -330,17 +332,9 @@ void main() {
     vec4 r = refr(P, 1080.0 / u_res.x);
     col = r.rgb + col * (1.0 - r.a);
   }
-  // живое зерно плёнки вместо шума Figma: меняется 24 раза в секунду, мелкое + чуть комками,
-  // сильнее в полутонах, на белых цифрах почти не видно
+  // зерно теперь отдельным слоем поверх всего кадра; здесь только невидимый дизеринг, чтобы градиенты не шли полосами
   uvec2 fc = uvec2(gl_FragCoord.xy);
-  uint sd = uint(u_seed);
-  uvec2 o1 = uvec2(sd * 7919u, sd * 104729u), o2 = uvec2(sd * 15485863u, sd * 32452843u);
-  float fine = (hashU(fc + o1) + hashU(fc + o1 + uvec2(3001u, 17u)) + hashU(fc + o1 + uvec2(41u, 5003u))) / 3.0 - 0.5;
-  float clump = hashU(fc / 2u + o2) - 0.5;
-  float L = dot(col, vec3(0.299, 0.587, 0.114));
-  float w = 0.35 * (1.0 - L) + 2.2 * L * (1.0 - L);
-  vec3 tint = vec3(hashU(fc + o2 + 7u), hashU(fc + o2 + 911u), hashU(fc + o2 + 4507u)) - 0.5;
-  col += ((fine * 0.75 + clump * 0.45) * vec3(1.0) + tint * 0.12) * 0.15 * w;
+  col += (hashU(fc) + hashU(fc + uvec2(7919u, 104729u)) - 1.0) / 255.0;
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
@@ -361,7 +355,7 @@ void main() {
   gl.bindVertexArray(gl.createVertexArray());
   const U = {};
   ['u_res', 'u_b0', 'u_b1', 'u_o0', 'u_o1', 'u_mode', 'u_mix', 'u_wave', 'u_push', 'u_time', 'u_loop', 'u_warp0', 'u_warp1', 'u_woff',
-    'u_num', 'u_tex', 'u_center', 'u_box', 'u_rot', 'u_invSize', 'u_amount', 'u_disp', 'u_seam', 'u_msaa', 'u_capk', 'u_tirw', 'u_model', 'u_kd', 'u_fringe', 'u_slide', 'u_front', 'u_seed']
+    'u_num', 'u_tex', 'u_center', 'u_box', 'u_rot', 'u_invSize', 'u_amount', 'u_disp', 'u_seam', 'u_msaa', 'u_capk', 'u_tirw', 'u_model', 'u_kd', 'u_fringe', 'u_slide', 'u_front']
     .forEach(n => { U[n] = gl.getUniformLocation(program, n); });
   gl.uniform1i(U.u_tex, 0);
   gl.uniform1i(U.u_msaa, MSAA);
@@ -412,17 +406,21 @@ void main() {
   document.querySelectorAll('.split').forEach(el => split(el, false));
   document.querySelectorAll('.splitc').forEach(el => split(el, true));
 
+  const latte = document.getElementById('latte');
+  const sandwich = document.getElementById('sandwich');
+  const isMain = el => el === head || el === latte || el === sandwich || el.classList.contains('photo');
   slides.forEach(s => {
-    const shock = CFG[s.i].mode === 'shock';
-    let t0 = shock ? 0.8 : 0.5;
+    // главный объект выходит первым, подписи и мелкие значки — после фона
+    let tm = T_OBJ + (s.i === 4 ? 0.15 : 0), tc = T_CAP;
     const els = [...s.content.querySelectorAll('.w, .a')];
     if (s.i === 4) els.unshift(head);
     els.forEach((el, k) => {
       const media = !el.classList.contains('w');
-      if (media) t0 += 0.07;
+      const main = isMain(el);
       const fs = media ? 0 : parseFloat(getComputedStyle(el).fontSize);
-      s.units.push({ el, k, media, delay: t0, dur: media ? 1.5 : 1.15, dy: media ? 90 : Math.max(26, fs * 0.5) });
-      t0 += media ? 0.12 : 0.045;
+      const delay = main ? tm : tc;
+      if (main) tm += 0.12; else tc += media ? 0.1 : 0.045;
+      s.units.push({ el, k, media, delay, dur: media ? 1.5 : 1.15, dy: main ? 90 : media ? 40 : Math.max(26, fs * 0.5) });
     });
     if (PAN[s.i]) {
       const p = PAN[s.i];
@@ -430,9 +428,7 @@ void main() {
       Object.assign(s.pan.style, { width: p.w + 'px', height: p.h + 'px', top: p.top + 'px' });
     }
   });
-  const latte = document.getElementById('latte');
   latte.style.transformOrigin = '884.6px 1556.6px';
-  const sandwich = document.getElementById('sandwich');
 
   function setStyle(s, el, key, val) {
     const id = key + (el.__rid || (el.__rid = Math.random()));
@@ -459,7 +455,9 @@ void main() {
         const sc = 1.07 - 0.07 * outCubic(prog(t, u.delay, 2.6)) + 0.05 * (t / LOOP);
         tr = `translate3d(0,${dy - 30 * (t / LOOP)}px,0) scale(${sc})`;
       } else if (u.el === sandwich) {
-        tr = `translate3d(${260 - 26 * t}px,${dy}px,0)`;
+        // старт — точно как в Figma; дальше едет влево (~28 px/с) и чуть замедляется, чтобы правый край не показался
+        const x = -1180 * (1 - Math.pow(1 - Math.min(t, 58) / 58, 1.4));
+        tr = `translate3d(${x.toFixed(2)}px,${dy}px,0)`;
       } else {
         tr = `translate3d(0,${dy.toFixed(2)}px,0)`;
       }
@@ -582,26 +580,31 @@ void main() {
   // варианты появления: эффект сам собирает цифру и в конце разбирает её обратно
   function fxVar(n, t) {
     const f = n.fx, s0 = n.start;
-    const idle = smooth(4.5, 7.5, t) * (1 - smooth(55.5, 57.5, t));
-    const wa = 6 * Math.sin(TAU * t / 20) * idle, wr = 2.2 * Math.sin(TAU * t / 30 + 0.8) * idle;
+    // эффект живёт: полосы плывут поперёк цифры, проскальзывают вдоль разрезов, чуть дышат шириной, углом и силой
+    const idle = smooth(s0 + 1.4, s0 + 4.0, t) * (1 - smooth(T_OUT - 1.5, T_OUT + 0.5, t));
+    const wa = idle * (4 * Math.sin(TAU * t / 15 + 0.4) + 1.5 * Math.sin(TAU * t / 6 + 1.3));
+    const wr = idle * f.radius * 0.07 * Math.sin(TAU * t / 12 + 0.8);
+    const wk = 1 + idle * 0.2 * Math.sin(TAU * t / 7.5 + 2.1);
+    const shift = idle * 0.22 * Math.sin(TAU * t / 10);              // в долях полосы
+    const slip = idle * 0.45 * f.kd * Math.sin(TAU * t / 8 + 0.6);    // px вдоль разреза, соседние полосы — в разные стороны
     if (VARIANT === 1) {   // сборка из полос: много узких полос с сильным сдвигом → полосы расширяются, сдвиг уходит
       const k = Math.max(1 - inOutCubic(prog(t, s0, 2.8)), inCubic(prog(t, T_OUT + 0.6, 2.2)));
-      return { angle: f.angle + 55 * k + wa, radius: lerp(f.radius, 2.6, k) + wr, kd: f.kd * (1 + 4.5 * k), slide: 0, front: 1 };
+      return { angle: f.angle + 55 * k + wa, radius: lerp(f.radius, 2.6, k) + wr, kd: f.kd * (1 + 4.5 * k) * wk, slide: slip, shift, front: 1 };
     }
     if (VARIANT === 2) {   // из блюра: цифра проявляется из размытия, полосы прорезаются по мере резкости
       const e = outCubic(prog(t, s0 + 0.3, 2.4)), o = inCubic(prog(t, T_OUT + 0.2, 2.2));
-      return { angle: f.angle + 24 * (1 - e) - 24 * o + wa, radius: f.radius + (f.r0 - f.radius) * 0.5 * (1 - e + o) + wr, kd: f.kd * e * (1 - o), slide: 0, front: 1 };
+      return { angle: f.angle + 24 * (1 - e) - 24 * o + wa, radius: f.radius + (f.r0 - f.radius) * 0.5 * (1 - e + o) + wr, kd: f.kd * e * (1 - o) * wk, slide: slip, shift, front: 1 };
     }
     if (VARIANT === 3) {   // полосы съезжаются: каждая полоса приезжает вдоль разреза со своей стороны
       const e = outQuart(prog(t, s0, 2.3)), o = inCubic(prog(t, T_OUT + 0.6, 2.0));
-      return { angle: f.angle + wa, radius: f.radius + wr, kd: f.kd * (1 + 1.2 * (1 - e) + 1.2 * o), slide: 1300 * (1 - e) + 1300 * o };
+      return { angle: f.angle + wa, radius: f.radius + wr, kd: f.kd * (1 + 1.2 * (1 - e) + 1.2 * o) * wk, slide: 1300 * (1 - e) + 1300 * o + slip, shift };
     }
     // удар по чистой цифре: цифра стоит чистая, потом фронт за 0,4 с режет её полоса за полосой;
     // в конце рефракшен так же сходит, и цифра снова чистая
     const hit = s0 + 1.15;
     const kick = t > hit ? Math.exp(-(t - hit) * 3.2) : 0;
     const front = t < 30 ? prog(t, hit, 0.4) : 1 - prog(t, T_OUT + 0.4, 0.45);
-    return { angle: f.angle + 9 * kick + wa, radius: f.radius + wr, kd: f.kd * (1 + 0.6 * kick), slide: 0, front };
+    return { angle: f.angle + 9 * kick + wa, radius: f.radius + wr, kd: f.kd * (1 + 0.6 * kick) * wk, slide: slip, shift, front };
   }
 
   // ---------- рендер слайда ----------
@@ -619,7 +622,6 @@ void main() {
     gl.uniform4fv(U.u_wave, st.wave || [0, 0, 0, 0]);
     gl.uniform1f(U.u_push, st.push || 0);
     gl.uniform1f(U.u_time, t);
-    gl.uniform1f(U.u_seed, FREEZE !== null ? 1 : Math.floor(performance.now() / 1000 * 24) % 9973 + 1);
     gl.uniform2f(U.u_loop, Math.cos(TAU * T / LOOP), Math.sin(TAU * T / LOOP));
     gl.uniform1f(U.u_warp0, st.warp0);
     gl.uniform1f(U.u_warp1, st.warp1);
@@ -633,7 +635,9 @@ void main() {
       const ang = -fx.angle * Math.PI / 180;
       const c = Math.cos(ang), si = Math.sin(ang);
       gl.uniform1i(U.u_num, n.visible ? 1 : 0);
-      gl.uniform2f(U.u_center, n.center[0], n.center[1]);
+      const sh = (fx.shift || 0) * (20 + fx.radius / 100 * 980);   // полосы плывут поперёк цифры
+      const cx = n.center[0] + sh * c, cy = n.center[1] - sh * si;
+      gl.uniform2f(U.u_center, cx, cy);
       const pad = (n.blur || 0) * 2.5;   // пока цифра в блюре, рамка шире, чтобы край не резался
       gl.uniform4fv(U.u_box, [n.box[0] - pad, n.box[1] - pad, n.box[2] + pad, n.box[3] + pad]);
       gl.uniform1f(U.u_slide, fx.slide);
@@ -642,7 +646,7 @@ void main() {
       else if (fx.front < 1) {   // от первой полосы рамки цифры до последней
         const sz = 20 + fx.radius / 100 * 980;
         const xs = [[n.box[0], n.box[1]], [n.box[2], n.box[1]], [n.box[0], n.box[3]], [n.box[2], n.box[3]]]
-          .map(([x, y]) => (c * (x - n.center[0]) - si * (y - n.center[1])) / sz);
+          .map(([x, y]) => (c * (x - cx) - si * (y - cy)) / sz);
         front = lerp(Math.min(...xs) - 1, Math.max(...xs) + 3, fx.front);
       }
       gl.uniform1f(U.u_front, front);
@@ -664,6 +668,39 @@ void main() {
     s.ctx.drawImage(glc, 0, 0);
   }
 
+  // ---------- плёночное зерно поверх всего кадра ----------
+  // как на киноплёнке: еле заметное, меняется 24 раза в секунду; на белом и в глубоких тенях почти пропадает (overlay)
+  const grainEl = document.getElementById('grain');
+  const GRAIN_PX = 1.4, GRAIN_N = 256;   // размер зерна в пикселях макета 1080, сторона плитки
+  let grainFrame = -1;
+  (function makeGrain() {
+    if (qs.has('nograin')) { grainEl.remove(); return; }
+    if (qs.has('grain')) grainEl.style.opacity = qs.get('grain');
+    const N = GRAIN_N, one = new ImageData(N, N), d = one.data;
+    for (let i = 0; i < N * N; i++) {
+      const g = (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.732;   // ≈ гаусс, σ = 1
+      const l = 128 + g * 40;
+      for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = l + (Math.random() - 0.5) * 16;   // чуть цвета, как у плёнки
+      d[i * 4 + 3] = 255;
+    }
+    const src = document.createElement('canvas'); src.width = src.height = N * 3;
+    const sx = src.getContext('2d');
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) sx.putImageData(one, x * N, y * N);
+    const out = document.createElement('canvas'); out.width = out.height = N;
+    const ox = out.getContext('2d');
+    ox.filter = 'blur(0.55px)';   // зерно круглое, а не квадратные пиксели; плитка без шва
+    ox.drawImage(src, -N, -N);
+    grainEl.style.backgroundImage = `url(${out.toDataURL('image/png')})`;
+  })();
+  function grainTick(now) {
+    if (!grainEl.isConnected) return;
+    const f = FREEZE !== null ? 0 : Math.floor(now / 1000 * 24);
+    if (f === grainFrame) return;
+    grainFrame = f;
+    const r = k => { const v = Math.sin(f * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    grainEl.style.backgroundPosition = `${(r(1) * 997).toFixed(1)}px ${(r(2) * 991).toFixed(1)}px`;
+  }
+
   // ---------- раскладка ----------
   function layout() {
     const maxH = innerHeight - 64, maxW = innerWidth - 32;
@@ -671,6 +708,7 @@ void main() {
     w = Math.max(200, Math.floor(w / 4) * 4);
     const h = w * 1.25;
     SW = w; scale = w / W;
+    grainEl.style.backgroundSize = (GRAIN_N * GRAIN_PX * scale).toFixed(2) + 'px';
     stage.style.width = w + 'px'; stage.style.height = h + 'px';
     BW = Math.min(W, Math.round(w * (devicePixelRatio || 1)));
     BW -= BW % 4; BH = BW * 1.25;
@@ -773,6 +811,7 @@ void main() {
     }
     if (FORCE_POS !== null) pos = FORCE_POS;
     track.style.transform = `translate3d(${(-pos * SW).toFixed(2)}px,0,0)`;
+    grainTick(now);
     const T = FREEZE !== null ? FREEZE : now / 1000;
     const a = Math.floor(pos), b = Math.ceil(pos);
     for (const i of a === b ? [a] : [a, b]) {
