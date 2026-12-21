@@ -32,9 +32,9 @@
     { mode: 'shock', drift: 1 }, { mode: 'morph', drift: 0 }, { mode: 'shock', drift: 1 },
     { mode: 'morph', drift: 1 },
   ];
-  // порядок появления: сначала главный объект (цифра, фото, сэндвич), за ним фон, потом подписи
+  // порядок появления: главный объект (цифра, фото, сэндвич) и фон вместе, потом подписи
   const T_OBJ = 0.15;  // главный объект
-  const T_IN = 0.55;   // фон начинает меняться (до этого — фон предыдущего слайда)
+  const T_IN = T_OBJ;  // фон начинает меняться одновременно с объектом (до этого — фон предыдущего слайда)
   const T_CAP = 1.1;   // подписи и мелкие значки
   const T_OUT = 57.0;  // начало ухода в стартовое состояние
 
@@ -105,7 +105,7 @@
     const mode = CFG[i].mode;
     if (mode === 'still') return { mode: 0, b0: B, b1: B, o0: oB, o1: oB, mix: 0, warp0: wB, warp1: wB, off0: 0, off1: 0 };
     if (mode === 'live') {   // обложка: цвет поднимается снизу, как рассвет, и в конце уходит обратно
-      const k = t < 30 ? outCubic(prog(t, T_IN, 3.0)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));
+      const k = t < 30 ? outCubic(prog(t, T_IN, 1.6)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));   // заливается цветом быстро
       const sc = lerp(0.3, 1, k);
       const b = B.map(m0 => { const m = m0.slice(); m[2] *= sc; m[3] *= sc; m[1] += (1 - k) * 650; return m; });
       return { mode: 0, b0: b, b1: b, o0: oB, o1: oB, mix: 0, warp0: wB * 1.6, warp1: 0, off0: 0, off1: 0 };
