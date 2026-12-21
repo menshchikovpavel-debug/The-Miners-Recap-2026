@@ -1,0 +1,22 @@
+# В репозиторий (и на сайт) идут только файлы страницы. Всё остальное — заметки, инструменты, старые фото — остаётся локально.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/app.js
+!/assets/
+/assets/*
+!/assets/bg.js
+!/assets/fonts.css
+!/assets/img/
+/assets/img/*
+!/assets/img/arrow.svg
+!/assets/img/s2_latte_fx.webp
+!/assets/img/s4_meetup_fx.jpg
+!/assets/img/s6_oatly.jpg
+!/assets/img/s6_logos.svg
+!/assets/img/s8_champs_hd.jpg
+!/assets/img/s10_sandwich.webp
+!/assets/video/
+/assets/video/*
+!/assets/video/s5_head.mp4

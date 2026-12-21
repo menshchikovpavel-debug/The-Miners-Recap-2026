@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Miners — Recap 2026</title>
+<meta name="claude:search" content="An animated Instagram carousel of ten portrait slides summing up a coffee chain's year 2026. Swipe or use the arrow keys to move between slides; big white numbers split by a refraction effect, soft drifting colour gradients, photos and a rotating ASCII head. A year-in-review recap, like a Spotify Wrapped style story.">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c0c; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; -webkit-user-select: none; user-select: none; }
+  #stage { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; background: #bfbfbf; }
+  #stage.drag { cursor: grabbing; }
+  #track { position: absolute; left: 0; top: 0; height: 100%; display: flex; will-change: transform; }
+  .slide { position: relative; flex: none; overflow: hidden; }
+  .slide > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .slide > video { position: absolute; left: 0; top: 0; transform-origin: 0 0; mix-blend-mode: screen; filter: brightness(1.6); opacity: 0; pointer-events: none; }
+  .content { position: absolute; left: 0; top: 0; width: 1080px; height: 1350px; transform-origin: 0 0; color: #fff; font-family: 'NH Display', sans-serif; pointer-events: none; }
+  .content p { margin: 0; }
+  .trim { text-box: trim-both cap alphabetic; }
+  .roman { font-weight: 400; font-size: 40px; line-height: 0.9; }
+  .black { font-weight: 900; line-height: 0.8; text-transform: uppercase; }
+  .col { position: absolute; inset: 0; padding: 60px; display: flex; flex-direction: column; box-sizing: border-box; }
+  .w, .a { display: inline-block; opacity: 0; will-change: transform, opacity; }
+  .photo { position: relative; flex: 1 0 0; min-height: 1px; border-radius: 40px; overflow: hidden; }
+  .photo img { position: absolute; left: 0; display: block; will-change: transform; }
+  #dots { display: flex; gap: 6px; }
+  #dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); transition: background 0.25s; cursor: pointer; }
+  #dots i.on { background: #fff; }
+  #hint { position: fixed; right: 18px; bottom: 14px; font: 12px/1.4 -apple-system, system-ui, sans-serif; color: rgba(255, 255, 255, 0.45); text-align: right; pointer-events: none; }
+  #hint b { color: rgba(255, 255, 255, 0.85); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="track">
+
+    <!-- 1 · 20 26 -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <p class="roman trim split" style="position:absolute;left:60px;top:60px;white-space:nowrap">Lets see our year</p>
+        <img class="a" src="assets/img/arrow.svg" alt="" style="position:absolute;left:984px;top:60px;width:36px;height:29px">
+      </div>
+    </section>
+
+    <!-- 2 · Best emotional support -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <p class="black trim split" style="position:absolute;left:60px;right:60px;top:60px;font-size:140px">Best<br>emotional support</p>
+        <img class="a" id="latte" src="assets/img/s2_latte_fx.webp" alt="" style="position:absolute;left:-344.6px;top:-606.6px;width:1792.4px;height:2323.5px">
+        <p class="roman trim split" style="position:absolute;left:60px;top:444px;white-space:nowrap">Salted catamel latte</p>
+      </div>
+    </section>
+
+    <!-- 3 · 6.9 -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <p class="roman trim split" style="position:absolute;left:60px;top:60px;width:960px">Drinks per minute</p>
+      </div>
+    </section>
+
+    <!-- 4 · Partners Meet Up -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <div class="col" style="gap:40px">
+          <p class="roman trim split">The Miners Partners Meet Up</p>
+          <p class="black trim split" style="font-size:110px">Biggest main character moment</p>
+          <div class="photo a" data-pan="4"><img src="assets/img/s4_meetup_fx.jpg" alt=""></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · 37 093 -->
+    <section class="slide">
+      <canvas></canvas>
+      <video id="head" src="assets/video/s5_head.mp4" muted loop playsinline preload="auto" style="width:768px;height:960px"></video>
+      <div class="content">
+        <div class="col" style="justify-content:flex-end;gap:60px">
+          <p id="n37" class="black trim" style="font-size:293px;width:100%;white-space:nowrap;visibility:hidden">37 093</p>
+          <div class="roman" style="display:flex;gap:40px;align-items:flex-start">
+            <p class="trim split" style="flex:1 0 0;min-width:1px">Guests<br>with loyalty card</p>
+            <p class="trim split" style="flex:1 0 0;min-width:1px;text-align:right">Most committed relationship</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 · Oatly -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <div class="col" style="gap:40px">
+          <p class="black trim split" style="font-size:110px">Most unexpected relationship</p>
+          <div class="photo a" data-pan="6"><img src="assets/img/s6_oatly.jpg" alt=""></div>
+          <img class="a" src="assets/img/s6_logos.svg" alt="" style="width:960px;height:157.72px;flex:none">
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 · 49 -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <p class="roman trim split" style="position:absolute;left:60px;top:60px;width:960px">Tons of coffee beans roasted</p>
+      </div>
+    </section>
+
+    <!-- 8 · Championship -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <div class="col" style="gap:40px">
+          <p class="roman trim split" style="color:#f7f7f7">Biggest plot twist</p>
+          <p class="black trim split" style="font-size:100px;color:#f7f7f7">Czech Roasting Championship</p>
+          <div class="photo a" data-pan="8"><img src="assets/img/s8_champs_hd.jpg" alt=""></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9 · 930 -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <div class="roman" style="position:absolute;left:60px;top:60px;width:960px;display:flex;justify-content:space-between;align-items:flex-start">
+          <p class="trim split" style="flex:1 0 0;min-width:1px">Kilo of matcha powder<br>delivered to locations</p>
+          <p class="trim split" style="flex:1 0 0;min-width:1px;text-align:right">Which equal to 500.000 matcha drinks</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 · Sandwiches -->
+    <section class="slide">
+      <canvas></canvas>
+      <div class="content">
+        <p class="black trim split" style="position:absolute;left:60px;right:60px;top:60px;font-size:110px">Best debut<br>of the year</p>
+        <p class="roman trim split" style="position:absolute;left:60px;top:267px;width:460px">Sandwiches</p>
+        <img class="a" id="sandwich" src="assets/img/s10_sandwich.webp" alt="" style="position:absolute;left:-189px;top:170px;width:2538px;height:1269px">
+      </div>
+    </section>
+
+  </div>
+</div>
+<div id="dots"></div>
+<div id="hint"></div>
+
+<script src="assets/bg.js?v=3"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>
