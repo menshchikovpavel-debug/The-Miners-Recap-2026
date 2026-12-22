@@ -62,14 +62,15 @@
   const FX1 = { amount: 60, disp: -20, radius: 19.8725, angle: 31.2148, r0: 45, model: 1, kd: 31 };
   const FX2 = { amount: 50, disp: -10, radius: 13.66, angle: 38.1844, r0: 34, model: 1, kd: 34 };
   const FX5 = { amount: 60, disp: -10, radius: 14, angle: 34, r0: 30, model: 1, kd: 7 };   // лёгкий, слайд 5
+  const FX9 = { ...FX2, kd: FX2.kd * 0.55 };   // четыре цифры помельче: разрезы мягче, чтобы число читалось
   // варианты появления цифры (все слайды с цифрой), переключаются клавишами 1–4
   const VARIANTS = ['', 'сборка из полос', 'из блюра', 'полосы съезжаются', 'удар по чистой цифре'];
   let VARIANT = qs.has('fx') ? clampI(parseInt(qs.get('fx'), 10), 1, 4) : 3;   // Павел выбрал 3 (21.12)
   const NUMS = {
     0: { fx: FX1, intro: 'var', center: [548, 738], box: [60, 186, 1020, 1290], start: T_OBJ, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
-    2: { fx: FX2, intro: 'var', center: [540, 1047], box: [60, 804, 1020, 1290], start: T_OBJ, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
+    2: { fx: FX2, intro: 'var', calm: 0.45, center: [526, 1047], box: [60, 804, 1020, 1290], start: T_OBJ, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
     6: { fx: FX2, intro: 'var', center: [520, 1029], box: [60, 768, 1020, 1290], start: T_OBJ, lines: [{ runs: [['60', 730]], base: 1290 }] },
-    8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: T_OBJ, lines: [{ runs: [['240', 489]], base: 1290 }] },
+    8: { fx: FX9, intro: 'var', center: [560, 1148], box: [60, 1005, 1020, 1290], start: T_OBJ, lines: [{ runs: [['1 027', 398]], base: 1290 }] },
     4: { fx: FX5, intro: 'var', dom: '#n37', start: T_NUM5 },   // место берётся из вёрстки
   };
   // фото внутри статичного контейнера едет справа налево
@@ -676,7 +677,7 @@ void main() {
   function fxVar(n, t) {
     const f = n.fx, s0 = n.start;
     // эффект живёт: полосы плывут поперёк цифры, проскальзывают вдоль разрезов, чуть дышат шириной, углом и силой
-    const idle = smooth(s0 + 1.4, s0 + 4.0, t) * (1 - smooth(T_OUT - 1.5, T_OUT + 0.5, t));
+    const idle = (n.calm || 1) * smooth(s0 + 1.4, s0 + 4.0, t) * (1 - smooth(T_OUT - 1.5, T_OUT + 0.5, t));
     // еле заметно и медленно (Павел, 22.12): периоды 30 и 20 с, скорость раз в 5 меньше прежней
     const wa = idle * 1.5 * Math.sin(TAU * t / 30 + 0.4);
     const wr = idle * f.radius * 0.025 * Math.sin(TAU * t / 30 + 0.8);
