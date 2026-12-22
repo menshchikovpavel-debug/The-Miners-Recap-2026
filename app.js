@@ -11,6 +11,7 @@
   const FORCE_W = qs.has('w') ? parseFloat(qs.get('w')) : null;     // QA: ширина поста в px
   const FORCE_POS = qs.has('pos') ? parseFloat(qs.get('pos')) : null; // QA: положение свайпа
   const NO_DRIFT = qs.has('nodrift');                                  // QA: фон ровно как в Figma
+  const NCX = qs.has('ncx') ? parseFloat(qs.get('ncx')) : 0;          // QA: сдвиг разрезов цифры по горизонтали
   const FX_AMT = qs.has('fxamt') ? parseFloat(qs.get('fxamt')) : 1;    // QA: множитель силы эффекта цифр
 
   function clampI(x, a, b) { return Math.min(b, Math.max(a, isNaN(x) ? a : x)); }
@@ -35,7 +36,10 @@
   // порядок появления: главный объект (цифра, фото, сэндвич) и фон вместе, потом подписи
   const T_OBJ = 0.15;  // главный объект
   const T_IN = T_OBJ;  // фон начинает меняться одновременно с объектом (до этого — фон предыдущего слайда)
-  const T_CAP = 1.1;   // подписи и мелкие значки
+  // Домино: следующий элемент стартует, пока предыдущий ещё едет, пауз нет. Подписи: после фото/чашки/сэндвича — раньше,
+  // после большой цифры — чуть позже (полосам надо успеть собраться), на слайде с головой: голова → цифра → подписи
+  const T_NUM5 = 0.35;
+  const T_CAP = i => (i === 4 ? 0.55 : NUMS[i] ? 0.45 : 0.35);
   const T_OUT = 57.0;  // начало ухода в стартовое состояние
   // Фон ведёт главный объект: у объекта и фона одно движение — одна кривая, одно направление, одно время.
   // чашка поднимается снизу; фото — снизу, справа, из глубины; голова проявляется; сэндвич приезжает справа
@@ -62,11 +66,11 @@
   const VARIANTS = ['', 'сборка из полос', 'из блюра', 'полосы съезжаются', 'удар по чистой цифре'];
   let VARIANT = qs.has('fx') ? clampI(parseInt(qs.get('fx'), 10), 1, 4) : 3;   // Павел выбрал 3 (21.12)
   const NUMS = {
-    0: { fx: FX1, intro: 'var', center: [540, 738], box: [60, 186, 1020, 1290], start: T_OBJ, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
+    0: { fx: FX1, intro: 'var', center: [548, 738], box: [60, 186, 1020, 1290], start: T_OBJ, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
     2: { fx: FX2, intro: 'var', center: [540, 1047], box: [60, 804, 1020, 1290], start: T_OBJ, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
-    6: { fx: FX2, intro: 'var', center: [540, 1029], box: [60, 768, 1020, 1290], start: T_OBJ, lines: [{ runs: [['60', 730]], base: 1290 }] },
+    6: { fx: FX2, intro: 'var', center: [520, 1029], box: [60, 768, 1020, 1290], start: T_OBJ, lines: [{ runs: [['60', 730]], base: 1290 }] },
     8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: T_OBJ, lines: [{ runs: [['240', 489]], base: 1290 }] },
-    4: { fx: FX5, intro: 'var', dom: '#n37', start: T_OBJ },   // место берётся из вёрстки
+    4: { fx: FX5, intro: 'var', dom: '#n37', start: T_NUM5 },   // место берётся из вёрстки
   };
   // фото внутри статичного контейнера едет справа налево
   const PAN = {
@@ -77,15 +81,10 @@
 
   // ---------- фон: 3 размытых эллипса с градиентами ----------
   const BG = Object.keys(window.RECAP_BG).sort((a, b) => a - b).map(k => window.RECAP_BG[k]);
-  // Обложка: градиент пересобран (в Figma он «грязный» — тёмное и розовое мешались с серым). Клавиши 1–3 на первом слайде, ?g=2
-  const COVER = [
-    {"order": [1, 0, 2], "blobs": [[322.7, 298.7, 2600, 800, -0.5236, 4.1888, 960], [4612.7, 7729.2, 2600, 330, -0.5236, 4.1888, 677], [832.7, 1182.0, 2600, 480, -0.5236, 4.1888, 960]]},   // чистый: оранжевый → красный → розовый по диагонали разрезов
-    {"order": [0, 1, 2], "blobs": [[531.8, 644.3, 2600, 620, -0.2618, 1.309, 900], [342.8, -60.8, 2600, 330, -0.2618, 4.4506, 677], [769.9, 1533.0, 2600, 480, -0.2618, 1.309, 800]]},   // тёмный верх → красный → оранжевый → розовый
-    {"order": [0, 1, 2], "blobs": [[277.7, 220.7, 2600, 700, -0.5236, 4.1888, 900], [557.7, 705.7, 2600, 330, -0.5236, 4.1888, 677], [852.7, 1216.6, 2600, 420, -0.5236, 4.1888, 840]]},   // красный → тёмная диагональ → розовый
-  ];
-  BG[0] = COVER[qs.has('g') ? clampI(parseInt(qs.get('g'), 10) - 1, 0, 2) : 0];
-  // Голова: круглое свечение ровно за головой, цифра и подписи на тёмном и розовом
-  BG[4] = { order: [1, 0, 2], blobs: [[540, 430, 430, 430, 0, -1.5708, 1400], [540, 600, 1700, 1700, 0, -1.5708, 1000], [540, 1560, 1500, 420, 0, -1.5708, 840]] };
+  // Обложка: градиент пересобран (в Figma он «грязный» — цвета мешались с серым): оранжевый → красный → тёмно-фиолетовый → розовый по диагонали разрезов
+  BG[0] = { order: [0, 1, 2], blobs: [[302.7, 264.0, 2600, 760, -0.5236, 4.1888, 960], [592.7, 766.3, 2600, 250, -0.5236, 4.1888, 677], [862.7, 1234.0, 2600, 400, -0.5236, 4.1888, 840]] };
+  // Голова: «рассвет» — глубокий розовый сверху, оранжевый за шеей, цифра и подписи на тёмном
+  BG[4] = { order: [2, 0, 1], blobs: [[540, 1010, 1500, 400, 0, -1.5708, 900], [540, 1520, 1500, 380, 0, -1.5708, 1000], [540, 560, 2400, 2400, 0, -1.5708, 1500]] };
   if (qs.has('bgj')) BG[START] = JSON.parse(qs.get('bgj'));   // QA: примерить другой градиент
   // дрейф для каждого пятна (red, dark, pink): периоды делят 60 с, чтобы петля сходилась
   const DR = [
@@ -103,9 +102,9 @@
   }
   const ownBlobs = (n, T) => BG[n].blobs.map((b, id) => {
     const m = drifted(b, id, T, CFG[n].drift);
-    if (n === 4 && id === 0 && !NO_DRIFT) {   // свет поворачивается за лицом: голова делает оборот за 12 с
-      const y = Math.sin(TAU * (head.currentTime || 0) / 12);   // по времени самого видео, чтобы не расходилось
-      m[0] += 70 * y; m[5] += 0.9 * y;
+    if (n === 4 && id !== 2 && !NO_DRIFT) {   // горизонт чуть наклоняется за поворотом головы (оборот 12 с, по времени самого видео)
+      const y = 0.09 * Math.sin(TAU * (head.currentTime || 0) / 12);
+      m[4] += y; m[5] += y;
     }
     const o = CFG[n].orbit;
     if (o && !NO_DRIFT) {   // пятна медленно ходят по кругу, градиент внутри поворачивается
@@ -329,10 +328,21 @@ vec4 refrFlat(vec2 P, float pxs) {
       vec2 e = u * u_fringe * clamp(act, 0.0, 1.0);
       vec4 r1 = tap(Pq + u * g * f.r + e), r2 = tap(Pq + u * g * f.r - e);
       vec4 c = tap(Pq + u * g * f.g);
-      acc.r += max(r1.r, r2.r);
+      vec4 b1 = tap(Pq + u * g * f.b + e), b2 = tap(Pq + u * g * f.b - e);
+      float keep = 1.0, am = max(max(r1.a, r2.a), max(b1.a, b2.a));   // am — чтобы работало и пока цифра проявляется
+      if (c.a < 0.5 * am) {   // каёмка без буквы рядом (в этой же полосе) — случайная царапина у шва, не рисуем
+        keep = c.a;
+        for (int k = -1; k <= 1; k += 2) {
+          vec2 o9 = u * 9.0 * float(k);
+          float Xn = (u_rot * (Q + o9 - u_center) * u_invSize).x;
+          if (floor(Xn) == floor(X)) keep = max(keep, tap(Pq + o9 + u * (fract(Xn) * 2.0 - 1.0) * act * f.g).a);
+        }
+        keep = min(1.0, keep / am);
+      }
+      acc.r += keep * max(r1.r, r2.r);
       acc.g += c.g;
-      acc.a += max(c.a, max(r1.a, r2.a));
-      acc.b += min(tap(Pq + u * g * f.b + e).b, tap(Pq + u * g * f.b - e).b);
+      acc.a += max(c.a, keep * max(r1.a, r2.a));
+      acc.b += keep * min(b1.b, b2.b);
     }
   }
   return acc / (n * n);
@@ -483,7 +493,7 @@ void main() {
   const isMain = el => el === head || el === latte || el === sandwich || el.classList.contains('photo');
   slides.forEach(s => {
     // главный объект выходит первым, подписи и мелкие значки — после фона
-    let tm = T_OBJ + (s.i === 4 ? 0.15 : 0), tc = T_CAP;
+    let tm = T_OBJ, tc = T_CAP(s.i);
     const els = [...s.content.querySelectorAll('.w, .a')];
     if (s.i === 4) els.unshift(head);
     els.forEach((el, k) => {
@@ -491,8 +501,8 @@ void main() {
       const main = isMain(el);
       const fs = media ? 0 : parseFloat(getComputedStyle(el).fontSize);
       const delay = main ? tm : tc;
-      if (main) tm += 0.12; else tc += media ? 0.1 : 0.045;
-      s.units.push({ el, k, media, main, delay, dur: media ? 1.5 : 1.15, dy: main ? 90 : media ? 40 : Math.max(26, fs * 0.5) });
+      if (main) tm += 0.12; else tc += media ? 0.08 : fs > 60 ? 0.05 : 0.022;
+      s.units.push({ el, k, media, main, delay, dur: media ? 1.1 : 0.95, dy: main ? 90 : media ? 40 : Math.max(26, fs * 0.5) });
     });
     if (PAN[s.i]) {
       const p = PAN[s.i], box = s.content.querySelector('.photo');
@@ -682,8 +692,8 @@ void main() {
       return { angle: f.angle + 24 * (1 - e) - 24 * o + wa, radius: f.radius + (f.r0 - f.radius) * 0.5 * (1 - e + o) + wr, kd: f.kd * e * (1 - o) * wk, slide: slip, shift, front: 1 };
     }
     if (VARIANT === 3) {   // полосы съезжаются: каждая полоса приезжает вдоль разреза со своей стороны
-      const e = outQuart(prog(t, s0, 2.3)), o = inCubic(prog(t, T_OUT + 0.6, 2.0));
-      const far = n.dom ? 480 : 1300;   // у невысокой цифры полосам ближе ехать, иначе она видна слишком поздно
+      const e = outQuart(prog(t, s0, 1.8)), o = inCubic(prog(t, T_OUT + 0.6, 2.0));
+      const far = n.dom ? 480 : 380 + 0.83 * (n.box[3] - n.box[1]);   // у невысокой цифры полосам ближе ехать, иначе она видна слишком поздно
       return { angle: f.angle + wa, radius: f.radius + wr, kd: f.kd * (1 + 1.2 * (1 - e) + 1.2 * o) * wk, slide: far * (1 - e) + far * o + slip, shift };
     }
     // удар по чистой цифре: цифра стоит чистая, потом фронт за 0,4 с режет её полоса за полосой;
@@ -729,7 +739,7 @@ void main() {
       gl.uniform1i(U.u_num, n.visible ? 1 : 0);
       const sh = (fx.shift || 0) * (20 + fx.radius / 100 * 980);   // полосы плывут поперёк цифры
       const cx = n.center[0] + sh * c, cy = n.center[1] - sh * si;
-      gl.uniform2f(U.u_center, cx, cy);
+      gl.uniform2f(U.u_center, cx + NCX, cy);
       const pad = (n.blur || 0) * 2.5;   // пока цифра в блюре, рамка шире, чтобы край не резался
       gl.uniform4fv(U.u_box, [n.box[0] - pad, n.box[1] - pad, n.box[2] + pad, n.box[3] + pad]);
       gl.uniform1f(U.u_slide, fx.slide);
@@ -876,7 +886,6 @@ void main() {
     hint.style.display = qs.has('hint') && NUMS[cur] && NUMS[cur].intro === 'var' && FREEZE === null ? '' : 'none';
     hint.innerHTML = `Появление цифры: <b>${VARIANT} · ${VARIANTS[VARIANT]}</b><br>клавиши 1–4 — сменить вариант`;
   }
-  function setCover(v) { BG[0] = COVER[v - 1]; if (cur === 0) startAt[0] = performance.now(); }
   function setVariant(v) {
     VARIANT = v;
     Object.values(NUMS).forEach(n => { n.sig = null; });
@@ -884,7 +893,6 @@ void main() {
     showHint();
   }
   addEventListener('keydown', e => {
-    if (cur === 0 && e.key >= '1' && e.key <= '3' && e.key.length === 1) setCover(+e.key);   // варианты градиента обложки
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); goTo(cur + 1); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goTo(cur - 1); }
   });
