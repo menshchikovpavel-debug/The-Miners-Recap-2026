@@ -24,19 +24,34 @@
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
   // ---------- сценарий слайдов ----------
-  // still — фон свой с первого кадра (обложка), morph — фон перестраивается из предыдущего,
+  // lead — фон ведёт главный объект (чашка, фото, голова, сэндвич), morph — фон перестраивается из предыдущего,
   // shock — фон бьёт снизу вверх ударной волной. drift — насколько живёт фон (0 — стоит).
   const CFG = [
-    { mode: 'live', drift: 1, orbit: 150 }, { mode: 'morph', drift: 1 }, { mode: 'shock', drift: 1 },
-    { mode: 'morph', drift: 0 }, { mode: 'morph', drift: 1 }, { mode: 'morph', drift: 0 },
-    { mode: 'shock', drift: 1 }, { mode: 'morph', drift: 0 }, { mode: 'shock', drift: 1 },
-    { mode: 'morph', drift: 1 },
+    { mode: 'shock', drift: 1 }, { mode: 'lead', drift: 1 }, { mode: 'shock', drift: 1 },
+    { mode: 'lead', drift: 0 }, { mode: 'lead', drift: 0.6 }, { mode: 'lead', drift: 0 },
+    { mode: 'shock', drift: 1 }, { mode: 'lead', drift: 0 }, { mode: 'shock', drift: 1 },
+    { mode: 'lead', drift: 1 },
   ];
   // порядок появления: главный объект (цифра, фото, сэндвич) и фон вместе, потом подписи
   const T_OBJ = 0.15;  // главный объект
   const T_IN = T_OBJ;  // фон начинает меняться одновременно с объектом (до этого — фон предыдущего слайда)
   const T_CAP = 1.1;   // подписи и мелкие значки
   const T_OUT = 57.0;  // начало ухода в стартовое состояние
+  // Фон ведёт главный объект: у объекта и фона одно движение — одна кривая, одно направление, одно время.
+  // чашка поднимается снизу; фото — снизу, справа, из глубины; голова проявляется; сэндвич приезжает справа
+  const OBJ = {
+    1: { dur: 1.7, dy: 830 },
+    3: { dur: 1.6, dy: 935 },
+    4: { dur: 1.9, dy: 60, fade: 0.4, c: [540, 470] },
+    5: { dur: 1.6, dx: 1040 },
+    7: { dur: 1.6, sc: 0.7, fade: 0.3 },
+    9: { dur: 1.7, dx: 1260 },
+  };
+  const T_BACK = T_OUT + 0.35, D_BACK = 1.9;
+  const objE = (i, t) => (t < 30 ? outQuart(prog(t, T_OBJ, OBJ[i].dur)) : 1 - inOutCubic(prog(t, T_BACK, D_BACK)));
+  // сэндвич: старт с места из Figma, едет влево ~28 px/с и чуть замедляется; в конце уезжает влево же
+  const sandGone = t => (t < 30 ? 0 : Math.pow(prog(t, T_BACK, D_BACK), 2.4));
+  const sandX = t => (t < 30 ? OBJ[9].dx * (1 - objE(9, t)) : -1420 * sandGone(t)) - 1180 * (1 - Math.pow(1 - Math.min(t, 58) / 58, 1.4));
 
   // Pattern refraction из Figma: Lenticular, Smoothness 0, Frost 0, Edge wrap Zero
   // model 1 — сдвиг как на экспорте Figma (ровный внутри полосы, kd — сдвиг у шва в px); model 0 — формула один в один
@@ -49,19 +64,29 @@
   const NUMS = {
     0: { fx: FX1, intro: 'var', center: [540, 738], box: [60, 186, 1020, 1290], start: T_OBJ, lines: [{ runs: [['20', 739]], base: 186 + CAP * 739 }, { runs: [['26', 739]], base: 1290 }] },
     2: { fx: FX2, intro: 'var', center: [540, 1047], box: [60, 804, 1020, 1290], start: T_OBJ, lines: [{ runs: [['6', 680], ['.', 400], ['9', 680]], track: -6, base: 1290 }] },
-    6: { fx: FX2, intro: 'var', center: [540, 1026], box: [60, 762, 1020, 1290], start: T_OBJ, lines: [{ runs: [['49', 738]], base: 1290 }] },
-    8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: T_OBJ, lines: [{ runs: [['930', 489]], base: 1290 }] },
+    6: { fx: FX2, intro: 'var', center: [540, 1029], box: [60, 768, 1020, 1290], start: T_OBJ, lines: [{ runs: [['60', 730]], base: 1290 }] },
+    8: { fx: FX2, intro: 'var', center: [540, 1115], box: [60, 940, 1020, 1290], start: T_OBJ, lines: [{ runs: [['240', 489]], base: 1290 }] },
     4: { fx: FX5, intro: 'var', dom: '#n37', start: T_OBJ },   // место берётся из вёрстки
   };
   // фото внутри статичного контейнера едет справа налево
   const PAN = {
-    3: { w: 1429, h: 953, top: -87, x1: -469 },
-    5: { w: 1327, h: 884.7, top: -73.7, x1: -367 },
-    7: { w: 1200, h: 1500, top: -205, x1: -240 },
+    3: { ar: 4096 / 2608, z: 1, y: 0.5 },       // z — запас крупности, y — какая часть высоты в кадре
+    5: { ar: 2000 / 1333, z: 1.06, y: 0.6 },
+    7: { ar: 1440 / 1800, w: 1200, y: 0.4 },
   };
 
   // ---------- фон: 3 размытых эллипса с градиентами ----------
   const BG = Object.keys(window.RECAP_BG).sort((a, b) => a - b).map(k => window.RECAP_BG[k]);
+  // Обложка: градиент пересобран (в Figma он «грязный» — тёмное и розовое мешались с серым). Клавиши 1–3 на первом слайде, ?g=2
+  const COVER = [
+    {"order": [1, 0, 2], "blobs": [[322.7, 298.7, 2600, 800, -0.5236, 4.1888, 960], [4612.7, 7729.2, 2600, 330, -0.5236, 4.1888, 677], [832.7, 1182.0, 2600, 480, -0.5236, 4.1888, 960]]},   // чистый: оранжевый → красный → розовый по диагонали разрезов
+    {"order": [0, 1, 2], "blobs": [[531.8, 644.3, 2600, 620, -0.2618, 1.309, 900], [342.8, -60.8, 2600, 330, -0.2618, 4.4506, 677], [769.9, 1533.0, 2600, 480, -0.2618, 1.309, 800]]},   // тёмный верх → красный → оранжевый → розовый
+    {"order": [0, 1, 2], "blobs": [[277.7, 220.7, 2600, 700, -0.5236, 4.1888, 900], [557.7, 705.7, 2600, 330, -0.5236, 4.1888, 677], [852.7, 1216.6, 2600, 420, -0.5236, 4.1888, 840]]},   // красный → тёмная диагональ → розовый
+  ];
+  BG[0] = COVER[qs.has('g') ? clampI(parseInt(qs.get('g'), 10) - 1, 0, 2) : 0];
+  // Голова: круглое свечение ровно за головой, цифра и подписи на тёмном и розовом
+  BG[4] = { order: [1, 0, 2], blobs: [[540, 430, 430, 430, 0, -1.5708, 1400], [540, 600, 1700, 1700, 0, -1.5708, 1000], [540, 1560, 1500, 420, 0, -1.5708, 840]] };
+  if (qs.has('bgj')) BG[START] = JSON.parse(qs.get('bgj'));   // QA: примерить другой градиент
   // дрейф для каждого пятна (red, dark, pink): периоды делят 60 с, чтобы петля сходилась
   const DR = [
     [75, 20, 0.3, 55, 30, 1.9, 0.035, 15, 0.7, 0.05, 30, 2.2],
@@ -78,6 +103,10 @@
   }
   const ownBlobs = (n, T) => BG[n].blobs.map((b, id) => {
     const m = drifted(b, id, T, CFG[n].drift);
+    if (n === 4 && id === 0 && !NO_DRIFT) {   // свет поворачивается за лицом: голова делает оборот за 12 с
+      const y = Math.sin(TAU * (head.currentTime || 0) / 12);   // по времени самого видео, чтобы не расходилось
+      m[0] += 70 * y; m[5] += 0.9 * y;
+    }
     const o = CFG[n].orbit;
     if (o && !NO_DRIFT) {   // пятна медленно ходят по кругу, градиент внутри поворачивается
       const a = TAU * T / LOOP + id * 2.1;
@@ -95,41 +124,65 @@
     angLerp(a[4], b[4], e, Math.PI), angLerp(a[5], b[5], e, TAU), lerp(a[6], b[6], e)];
   const sameOrder = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
+  // фон, который ведёт объект: новый фон — второе состояние, его граница привязана к объекту и едет вместе с ним
+  function leadState(i, t, A, B, oA, oB, wA, wB, SH) {
+    const o = OBJ[i], e = objE(i, t), k = 1 - e;
+    const move = (bl, dx, dy) => bl.map(b => { const m = b.slice(); m[0] += dx; m[1] += dy; return m; });
+    const zoom = (bl, c, z) => bl.map(b => { const m = b.slice(); m[0] = c[0] + (b[0] - c[0]) * z; m[1] = c[1] + (b[1] - c[1]) * z; m[2] *= z; m[3] *= z; return m; });
+    if (i === 9) B = move(B, 0.14 * sandX(Math.max(t, T_OBJ + o.dur)), 0);   // дальше фон плывёт за сэндвичем
+    const full = i === 9 && t >= 30 ? sandGone(t) <= 0 : e >= 1;
+    if (full) return { mode: 0, b0: B, b1: B, o0: oB, o1: oB, mix: 0, warp0: wB, warp1: wB, off0: 0, off1: 0 };
+    let b0 = A, b1 = B, f;
+    if (i === 1) {          // чашка: цвет поднимается вместе с кромкой чашки, старый фон уходит вверх
+      b0 = move(A, 0, -620 * e); b1 = move(B, 0, 760 * k);
+      f = { type: 0, a: [0, 1, lerp(1350 + 470, -800, e), 260], c: 540, r: 0, s: 380 };
+    } else if (i === 9) {   // сэндвич: цвет приезжает справа вместе с ним; в конце уезжает влево вместе с ним
+      if (t < 30) {
+        b0 = move(A, -620 * e, 0); b1 = move(B, 900 * k, 0);
+        f = { type: 0, a: [1, 0, lerp(1080 + 470, -890, e), 220], c: 760, r: 0, s: 380 };
+      } else {
+        const g = sandGone(t);
+        b0 = move(A, 620 * (1 - g), 0); b1 = move(B, -900 * g, 0);
+        f = { type: 0, a: [-1, 0, -lerp(1080 + 470, -460, g), 0], c: 675, r: 0, s: 380 };
+      }
+    } else if (i === 4) {   // голова: свечение расходится из-за головы
+      b0 = zoom(A, o.c, 1 + 0.5 * e); b1 = zoom(B, o.c, lerp(0.35, 1, e));
+      f = { type: 1, a: [o.c[0], o.c[1], 0, 0], c: 0, r: lerp(-340, 1520, e), s: 330 };
+    } else {                // фото: цвет расходится от карточки, пока она встаёт на место
+      const c = photoBox[i], z = lerp(o.sc || 1, 1, e), dx = (o.dx || 0) * k, dy = (o.dy || 0) * k;
+      const mid = [c[0], c[1]];
+      if (o.sc) { b0 = zoom(A, mid, 1 + 0.4 * e); b1 = zoom(B, mid, lerp(0.5, 1, e)); }
+      else { b0 = move(A, -0.6 * (o.dx || 0) * e, -0.6 * (o.dy || 0) * e); b1 = move(B, dx * 0.85, dy * 0.85); }
+      f = { type: 1, a: [c[0] + dx, c[1] + dy, c[2] * z, c[3] * z], c: 0, r: lerp(o.sc ? -760 : -400, 900, e), s: 320 };
+    }
+    return { mode: 2, b0, b1, o0: oA, o1: oB, mix: 0, warp0: wA, warp1: wB, off0: SH, off1: 0, front: f };
+  }
+  const photoBox = {};   // центр и полуразмеры карточек с фото, из вёрстки
+
   function bgState(i, t, T) {
     const prev = Math.max(0, i - 1);
     // старт = продолжение фона предыдущего слайда вправо (как панорама), поэтому при свайпе нет шва
     const SH = i > 0 ? W : 0;
-    const A = ownBlobs(prev, T).map(b => { const m = b.slice(); m[0] -= SH; return m; }), B = ownBlobs(i, T);
+    const A = ownBlobs(prev, T).map(b => { const m = b.slice(); m[0] -= SH; if (i === 0) m[1] += 6000; return m; }), B = ownBlobs(i, T);
     const oA = BG[prev].order, oB = BG[i].order;
     const wA = NO_DRIFT ? 0 : CFG[prev].drift * 70, wB = NO_DRIFT ? 0 : CFG[i].drift * 70;
     const mode = CFG[i].mode;
     if (mode === 'still') return { mode: 0, b0: B, b1: B, o0: oB, o1: oB, mix: 0, warp0: wB, warp1: wB, off0: 0, off1: 0 };
-    if (mode === 'live') {   // обложка: цвет поднимается снизу, как рассвет, и в конце уходит обратно
-      const k = t < 30 ? outCubic(prog(t, T_IN, 1.6)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));   // заливается цветом быстро
-      const sc = lerp(0.3, 1, k);
-      const b = B.map(m0 => { const m = m0.slice(); m[2] *= sc; m[3] *= sc; m[1] += (1 - k) * 650; return m; });
-      return { mode: 0, b0: b, b1: b, o0: oB, o1: oB, mix: 0, warp0: wB * 1.6, warp1: 0, off0: 0, off1: 0 };
-    }
-    if (mode === 'morph') {
-      const k = t < 30 ? inOutCubic(prog(t, T_IN, 2.6)) : 1 - inOutCubic(prog(t, T_OUT + 0.4, 2.3));
-      const swell = 1 + 0.07 * Math.sin(Math.PI * k);
-      const b = A.map((a, j) => { const m = lerpBlob(a, B[j], k); m[2] *= swell; m[3] *= swell; return m; });
-      const same = sameOrder(oA, oB);
-      return { mode: 0, b0: b, b1: b, o0: same ? oB : oA, o1: oB, mix: same ? 0 : k, warp0: lerp(wA, wB, k), warp1: 0, off0: SH * (1 - k), off1: 0 };
-    }
+    if (mode === 'lead') return leadState(i, t, A, B, oA, oB, wA, wB, SH);
     // shock: два состояния, граница — расширяющийся круг снизу с мягким волнистым фронтом
+    const wc = CFG[i].wave || [540, 1600, 2150];   // откуда бьёт волна и как далеко доходит
     let R, glow = 0, push = 0, rise = 0;
     if (t < 30) {
       const p = prog(t, T_IN, 2.0);
-      R = lerp(-260, 2150, 1 - Math.pow(1 - p, 3));
+      R = lerp(-260, wc[2], 1 - Math.pow(1 - p, 3));
       glow = smooth(0, 0.06, p) * (1 - p);
       push = 150 * (1 - p);
       rise = 420 * (1 - outCubic(p));
     } else {
-      R = lerp(2150, -260, inOutCubic(prog(t, T_OUT + 0.4, 2.3)));
+      R = lerp(wc[2], -260, inOutCubic(prog(t, T_OUT + 0.4, 2.3)));
     }
     const b1 = B.map(b => { const m = b.slice(); m[1] += rise; return m; });
-    return { mode: 1, b0: A, b1, o0: oA, o1: oB, mix: 0, warp0: wA, warp1: wB, off0: SH, off1: 0, wave: [540, 1600, R, glow], push };
+    return { mode: 1, b0: A, b1, o0: oA, o1: oB, mix: 0, warp0: wA, warp1: wB, off0: SH, off1: 0, wave: [wc[0], wc[1], R, glow], push };
   }
 
   // ---------- WebGL ----------
@@ -170,6 +223,9 @@ uniform float u_kd;
 uniform float u_fringe;
 uniform float u_slide;
 uniform float u_front;
+uniform int u_ftype;
+uniform vec4 u_fa;
+uniform vec3 u_fb;
 
 const float PI = 3.14159265358979323846;
 const float SIG = 141.42;               // blur 100 на пятне + blur 100 на контейнере
@@ -313,6 +369,22 @@ void main() {
     if (u_mix <= 0.0) col = bgEval(0, u_o0, Pw);
     else if (u_mix >= 1.0) col = bgEval(0, u_o1, Pw);
     else col = mix(bgEval(0, u_o0, Pw), bgEval(0, u_o1, Pw), u_mix);
+  } else if (u_mode == 2) {
+    // граница нового фона привязана к объекту: 0 — прямая (с изгибом), 1 — карточка/круг
+    vec2 Pf = warp(P, 70.0, 300.0);
+    float d;
+    if (u_ftype == 0) {
+      float s = (dot(Pf, abs(u_fa.yx)) - u_fb.x) / 540.0;
+      d = dot(Pf, u_fa.xy) - u_fa.z - u_fa.w * s * s;
+    } else {
+      vec2 q = abs(Pf - u_fa.xy) - u_fa.zw;
+      d = u_fb.y - (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
+    }
+    float m = smoothstep(-u_fb.z, u_fb.z, d);
+    vec3 ca = vec3(0.0), cb = vec3(0.0);
+    if (m < 1.0) ca = bgEval(0, u_o0, warp(P, u_warp0, u_woff.x));
+    if (m > 0.0) cb = bgEval(1, u_o1, warp(P, u_warp1, u_woff.y));
+    col = mix(ca, cb, m);
   } else {
     vec2 d = P - u_wave.xy;
     float dist = length(d);
@@ -355,7 +427,7 @@ void main() {
   gl.bindVertexArray(gl.createVertexArray());
   const U = {};
   ['u_res', 'u_b0', 'u_b1', 'u_o0', 'u_o1', 'u_mode', 'u_mix', 'u_wave', 'u_push', 'u_time', 'u_loop', 'u_warp0', 'u_warp1', 'u_woff',
-    'u_num', 'u_tex', 'u_center', 'u_box', 'u_rot', 'u_invSize', 'u_amount', 'u_disp', 'u_seam', 'u_msaa', 'u_capk', 'u_tirw', 'u_model', 'u_kd', 'u_fringe', 'u_slide', 'u_front']
+    'u_num', 'u_tex', 'u_center', 'u_box', 'u_rot', 'u_invSize', 'u_amount', 'u_disp', 'u_seam', 'u_msaa', 'u_capk', 'u_tirw', 'u_model', 'u_kd', 'u_fringe', 'u_slide', 'u_front', 'u_ftype', 'u_fa', 'u_fb']
     .forEach(n => { U[n] = gl.getUniformLocation(program, n); });
   gl.uniform1i(U.u_tex, 0);
   gl.uniform1i(U.u_msaa, MSAA);
@@ -420,12 +492,18 @@ void main() {
       const fs = media ? 0 : parseFloat(getComputedStyle(el).fontSize);
       const delay = main ? tm : tc;
       if (main) tm += 0.12; else tc += media ? 0.1 : 0.045;
-      s.units.push({ el, k, media, delay, dur: media ? 1.5 : 1.15, dy: main ? 90 : media ? 40 : Math.max(26, fs * 0.5) });
+      s.units.push({ el, k, media, main, delay, dur: media ? 1.5 : 1.15, dy: main ? 90 : media ? 40 : Math.max(26, fs * 0.5) });
     });
     if (PAN[s.i]) {
-      const p = PAN[s.i];
-      s.pan = s.content.querySelector('.photo img');
-      Object.assign(s.pan.style, { width: p.w + 'px', height: p.h + 'px', top: p.top + 'px' });
+      const p = PAN[s.i], box = s.content.querySelector('.photo');
+      s.pan = box.querySelector('img');
+      s.panFit = () => {   // после загрузки шрифта: сколько места осталось карточке
+        const bw = box.offsetWidth, bh = box.offsetHeight;
+        const w = p.w || bh * p.z * p.ar, h = w / p.ar;
+        Object.assign(s.pan.style, { width: w + 'px', height: h + 'px', top: -(h - bh) * p.y + 'px' });
+        p.x1 = bw - w;
+        photoBox[s.i] = [box.offsetLeft + bw / 2, box.offsetTop + bh / 2, bw / 2, bh / 2];
+      };
     }
   });
   latte.style.transformOrigin = '884.6px 1556.6px';
@@ -447,17 +525,24 @@ void main() {
   }
   function updateDom(s, t) {
     for (const u of s.units) {
-      const [a, dy] = unitState(u, t);
+      let [a, dy] = unitState(u, t);
       let tr;
+      if (u.main) {   // главный объект: та же кривая, что и у фона
+        const o = OBJ[s.i], e = objE(s.i, t);
+        a = o.fade ? smooth(0, o.fade, e) : e > 0 ? 1 : 0;
+        dy = (o.dy || 0) * (1 - e);
+      }
       if (u.el === head) {
         tr = `translate3d(${155 * scale}px,${dy * scale}px,0) scale(${scale})`;
       } else if (u.el === latte) {
-        const sc = 1.07 - 0.07 * outCubic(prog(t, u.delay, 2.6)) + 0.05 * (t / LOOP);
+        const sc = 1 + 0.05 * (t / LOOP);
         tr = `translate3d(0,${dy - 30 * (t / LOOP)}px,0) scale(${sc})`;
       } else if (u.el === sandwich) {
-        // старт — точно как в Figma; дальше едет влево (~28 px/с) и чуть замедляется, чтобы правый край не показался
-        const x = -1180 * (1 - Math.pow(1 - Math.min(t, 58) / 58, 1.4));
-        tr = `translate3d(${x.toFixed(2)}px,${dy}px,0)`;
+        a = t > T_OBJ && sandGone(t) < 1 ? 1 : 0;
+        tr = `translate3d(${sandX(t).toFixed(2)}px,0,0)`;
+      } else if (u.main) {   // карточка с фото
+        const o = OBJ[s.i], e = objE(s.i, t);
+        tr = `translate3d(${((o.dx || 0) * (1 - e)).toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${lerp(o.sc || 1, 1, e).toFixed(4)})`;
       } else {
         tr = `translate3d(0,${dy.toFixed(2)}px,0)`;
       }
@@ -582,11 +667,12 @@ void main() {
     const f = n.fx, s0 = n.start;
     // эффект живёт: полосы плывут поперёк цифры, проскальзывают вдоль разрезов, чуть дышат шириной, углом и силой
     const idle = smooth(s0 + 1.4, s0 + 4.0, t) * (1 - smooth(T_OUT - 1.5, T_OUT + 0.5, t));
-    const wa = idle * (4 * Math.sin(TAU * t / 15 + 0.4) + 1.5 * Math.sin(TAU * t / 6 + 1.3));
-    const wr = idle * f.radius * 0.07 * Math.sin(TAU * t / 12 + 0.8);
-    const wk = 1 + idle * 0.2 * Math.sin(TAU * t / 7.5 + 2.1);
-    const shift = idle * 0.22 * Math.sin(TAU * t / 10);              // в долях полосы
-    const slip = idle * 0.45 * f.kd * Math.sin(TAU * t / 8 + 0.6);    // px вдоль разреза, соседние полосы — в разные стороны
+    // еле заметно и медленно (Павел, 22.12): периоды 30 и 20 с, скорость раз в 5 меньше прежней
+    const wa = idle * 1.5 * Math.sin(TAU * t / 30 + 0.4);
+    const wr = idle * f.radius * 0.025 * Math.sin(TAU * t / 30 + 0.8);
+    const wk = 1 + idle * 0.08 * Math.sin(TAU * t / 20 + 2.1);
+    const shift = idle * 0.12 * Math.sin(TAU * t / 30);              // в долях полосы
+    const slip = idle * 0.15 * f.kd * Math.sin(TAU * t / 20 + 0.6);   // px вдоль разреза, соседние полосы — в разные стороны
     if (VARIANT === 1) {   // сборка из полос: много узких полос с сильным сдвигом → полосы расширяются, сдвиг уходит
       const k = Math.max(1 - inOutCubic(prog(t, s0, 2.8)), inCubic(prog(t, T_OUT + 0.6, 2.2)));
       return { angle: f.angle + 55 * k + wa, radius: lerp(f.radius, 2.6, k) + wr, kd: f.kd * (1 + 4.5 * k) * wk, slide: slip, shift, front: 1 };
@@ -597,7 +683,8 @@ void main() {
     }
     if (VARIANT === 3) {   // полосы съезжаются: каждая полоса приезжает вдоль разреза со своей стороны
       const e = outQuart(prog(t, s0, 2.3)), o = inCubic(prog(t, T_OUT + 0.6, 2.0));
-      return { angle: f.angle + wa, radius: f.radius + wr, kd: f.kd * (1 + 1.2 * (1 - e) + 1.2 * o) * wk, slide: 1300 * (1 - e) + 1300 * o + slip, shift };
+      const far = n.dom ? 480 : 1300;   // у невысокой цифры полосам ближе ехать, иначе она видна слишком поздно
+      return { angle: f.angle + wa, radius: f.radius + wr, kd: f.kd * (1 + 1.2 * (1 - e) + 1.2 * o) * wk, slide: far * (1 - e) + far * o + slip, shift };
     }
     // удар по чистой цифре: цифра стоит чистая, потом фронт за 0,4 с режет её полоса за полосой;
     // в конце рефракшен так же сходит, и цифра снова чистая
@@ -621,6 +708,11 @@ void main() {
     gl.uniform1f(U.u_mix, st.mix);
     gl.uniform4fv(U.u_wave, st.wave || [0, 0, 0, 0]);
     gl.uniform1f(U.u_push, st.push || 0);
+    if (st.front) {
+      gl.uniform1i(U.u_ftype, st.front.type);
+      gl.uniform4fv(U.u_fa, st.front.a);
+      gl.uniform3f(U.u_fb, st.front.c, st.front.r, st.front.s);
+    }
     gl.uniform1f(U.u_time, t);
     gl.uniform2f(U.u_loop, Math.cos(TAU * T / LOOP), Math.sin(TAU * T / LOOP));
     gl.uniform1f(U.u_warp0, st.warp0);
@@ -784,6 +876,7 @@ void main() {
     hint.style.display = qs.has('hint') && NUMS[cur] && NUMS[cur].intro === 'var' && FREEZE === null ? '' : 'none';
     hint.innerHTML = `Появление цифры: <b>${VARIANT} · ${VARIANTS[VARIANT]}</b><br>клавиши 1–4 — сменить вариант`;
   }
+  function setCover(v) { BG[0] = COVER[v - 1]; if (cur === 0) startAt[0] = performance.now(); }
   function setVariant(v) {
     VARIANT = v;
     Object.values(NUMS).forEach(n => { n.sig = null; });
@@ -791,7 +884,7 @@ void main() {
     showHint();
   }
   addEventListener('keydown', e => {
-    if (e.key >= '1' && e.key <= '4' && e.key.length === 1) setVariant(+e.key);
+    if (cur === 0 && e.key >= '1' && e.key <= '3' && e.key.length === 1) setCover(+e.key);   // варианты градиента обложки
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); goTo(cur + 1); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goTo(cur - 1); }
   });
@@ -830,6 +923,7 @@ void main() {
     ...[...document.images].map(img => img.decode().catch(() => null)),
   ]).then(() => {
     initNums();
+    slides.forEach(s => s.panFit && s.panFit());
     layout();
     setCurrent(START);
     if (START === 4 && FREEZE !== null) { head.currentTime = FREEZE % 12; head.pause(); }
