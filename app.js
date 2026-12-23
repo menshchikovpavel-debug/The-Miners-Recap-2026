@@ -474,7 +474,7 @@ void main() {
       for (const ch of [...node.childNodes]) {
         if (ch.nodeType === 3) {
           const frag = document.createDocumentFragment();
-          const parts = chars ? [...ch.textContent] : ch.textContent.split(/(\s+)/);
+          const parts = chars ? [...ch.textContent] : ch.textContent.split(/([ \t\n]+)/);
           for (const part of parts) {
             if (!part) continue;
             if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(part));
@@ -517,7 +517,7 @@ void main() {
       };
     }
   });
-  latte.style.transformOrigin = '884.6px 1556.6px';
+  latte.style.transformOrigin = '998.1px 404.4px';   // точка (540, 950) на слайде
 
   function setStyle(s, el, key, val) {
     const id = key + (el.__rid || (el.__rid = Math.random()));
